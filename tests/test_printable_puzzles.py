@@ -291,3 +291,38 @@ def test_20_crossword_clues_in_pdf_are_all_visible_on_first_page(tmp_path):
     ).stdout
     for i in range(1, len(_DENSE_CROSSWORD_WORDS) + 1):
         assert f"CLUE{i:02d}" in extracted, f"Clue {i} was missing from the PDF"
+
+@pytest.mark.parametrize("kind", ["crossword", "kriss_kross"])
+@pytest.mark.parametrize("size,top,left,compact", [
+    (13, "1.13", "0.94", False),
+    (25, "0.80", "0.70", True),
+])
+def test_crossword_clue_numbers_have_print_safe_insets(kind, size, top, left, compact):
+    from types import SimpleNamespace
+    from printgames.games.printable_puzzles import _grid_table
+
+    # Synthetic geometry isolates the shared renderer from word-placement
+    # heuristics and covers both ordinary and minimum-size printable cells.
+    page = SimpleNamespace(scale=1.0, content_width_mm=200,
+                           content_height_mm=250, width_mm=210, height_mm=297)
+    grid = [[""] * size for _ in range(size)]
+    grid[0][0] = "W"
+    data = {
+        "type": kind, "grid": grid, "word_bank": ["WORD"],
+        "entries": [{"row": 0, "col": 0, "number": 25,
+                     "word": "WORD", "clue": "A clue", "direction": "across"}],
+    }
+    theme = get_theme("clean_minimal")
+    puzzle = _grid_table(data, page, theme, False)
+    solution = _grid_table(data, page, theme, True)
+    for html in (puzzle, solution):
+        assert html.count('class="crossword-clue-number"') == 1
+        assert f"top:{top}mm;left:{left}mm;" in html
+        assert 'font-weight:600;">25</span>' in html
+    assert 'class="crossword-answer-letter"' not in puzzle
+    assert ('class="crossword-answer-letter"' in solution) == compact
+    if compact:
+        assert 'bottom:0.20mm;left:0;right:0;line-height:1;text-align:center;">W</span>' in solution
+    else:
+        assert '25</span>W</td>' in solution
+
