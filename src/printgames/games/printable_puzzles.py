@@ -152,14 +152,33 @@ def _grid_table(data: dict[str, Any], page: PageSpec, theme: ThemeSpec, answer: 
             rows.append('<tr>' + ''.join(entries) + '</tr>')
     elif kind in ("crossword", "kriss_kross"):
         starts = {(x["row"], x["col"]): x["number"] for x in data["entries"]}
+        # Keep clue numbers clear of the grid rules in both HTML and PDF.
+        # Use physical minimum insets as well as proportional spacing.
+        number_top = max(0.8, cell * 0.12)
+        number_left = max(0.7, cell * 0.10)
         for r, line in enumerate(grid):
             entries = []
             for c, ch in enumerate(line):
                 if not ch:
                     entries.append(f'<td style="height:{cell:.2f}mm;width:{cell:.2f}mm;background:{theme.ink};border:0.45pt solid {theme.border_strong};padding:0;"></td>')
                 else:
-                    label = f'<span style="position:absolute;top:0.3mm;left:0.6mm;font-size:{max(5.0,cell*0.6):.1f}pt;line-height:1;">{starts[(r,c)]}</span>' if (r, c) in starts else ''
+                    numbered = (r, c) in starts
+                    label = (
+                        f'<span class="crossword-clue-number" style="position:absolute;'
+                        f'top:{number_top:.2f}mm;left:{number_left:.2f}mm;'
+                        f'font-size:{max(5.0,cell*0.6):.1f}pt;line-height:1.15;'
+                        f'font-weight:600;">{starts[(r,c)]}</span>'
+                        if numbered else ''
+                    )
                     letter = escape(ch) if answer else ''
+                    # In compact solution cells, move the answer below the
+                    # number instead of allowing double-digit labels to overlap.
+                    if answer and numbered and cell < 7.5:
+                        letter = (
+                            '<span class="crossword-answer-letter" style="position:absolute;'
+                            'bottom:0.20mm;left:0;right:0;line-height:1;text-align:center;">'
+                            f'{letter}</span>'
+                        )
                     entries.append(f'<td style="position:relative;height:{cell:.2f}mm;width:{cell:.2f}mm;border:0.6pt solid {theme.border_strong};padding:0;vertical-align:middle;text-align:center;font-size:{max(7.0,cell*1.1):.1f}pt;font-weight:700;">{label}{letter}</td>')
             rows.append('<tr>' + ''.join(entries) + '</tr>')
     elif kind == "sudoku":
